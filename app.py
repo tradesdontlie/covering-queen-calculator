@@ -160,6 +160,7 @@ with st.sidebar:
     selected_asset = st.selectbox(
         "Futures Contract",
         options=list(CONTRACTS.keys()),
+        index=3,  # Default to MNQ
         format_func=lambda x: f"{x} - {CONTRACTS[x]['name']}"
     )
 
@@ -266,7 +267,7 @@ with st.sidebar:
 
     # View Options
     st.subheader("View Options")
-    view_mode = st.radio("Display Mode", options=["Table View", "Card View"])
+    view_mode = st.radio("Display Mode", options=["Table View", "Card View"], index=1)  # Default to Card View
 
 # Main Area
 st.title("🎯 Covering the Queen Calculator")
@@ -407,7 +408,17 @@ else:  # Dollar Risk mode
                         contracts, sl, value_per_point,
                         "Covering the Queen", cash_flow_amount
                     )
-                    st.dataframe(df_queen, width='stretch')
+                    if view_mode == "Table View":
+                        st.dataframe(df_queen, width='stretch')
+                    else:
+                        # Card view
+                        for _, row in df_queen.iterrows():
+                            st.markdown(f"**Close {int(row['Contracts to Close'])}** → Remaining: {int(row['Remaining Contracts'])}")
+                            if enable_cashflow:
+                                st.text(f"Base: {row['Points (No Cash Flow)']:.2f} pts | Cash Flow: {row['Points (With Cash Flow)']:.2f} pts")
+                            else:
+                                st.text(f"Points: {row['Points Needed']:.2f}")
+                            st.markdown("---")
 
                 with col_right:
                     st.markdown("**💰 Initial Balance Coverage**")
@@ -415,14 +426,34 @@ else:  # Dollar Risk mode
                         contracts, sl, value_per_point,
                         "Initial Balance Coverage", cash_flow_amount
                     )
-                    st.dataframe(df_balance, width='stretch')
+                    if view_mode == "Table View":
+                        st.dataframe(df_balance, width='stretch')
+                    else:
+                        # Card view
+                        for _, row in df_balance.iterrows():
+                            st.markdown(f"**Close {int(row['Contracts to Close'])}** → Remaining: {int(row['Remaining Contracts'])}")
+                            if enable_cashflow:
+                                st.text(f"Base: {row['Points (No Cash Flow)']:.2f} pts | Cash Flow: {row['Points (With Cash Flow)']:.2f} pts")
+                            else:
+                                st.text(f"Points: {row['Points Needed']:.2f}")
+                            st.markdown("---")
             else:
                 # Single method
                 df = calculate_all_scenarios(
                     contracts, sl, value_per_point,
                     calculation_mode, cash_flow_amount
                 )
-                st.dataframe(df, width='stretch')
+                if view_mode == "Table View":
+                    st.dataframe(df, width='stretch')
+                else:
+                    # Card view
+                    for _, row in df.iterrows():
+                        st.markdown(f"**Close {int(row['Contracts to Close'])} Contracts** → Remaining: {int(row['Remaining Contracts'])}")
+                        if enable_cashflow:
+                            st.text(f"Base: {row['Points (No Cash Flow)']:.2f} pts | Cash Flow: {row['Points (With Cash Flow)']:.2f} pts | Profit: {row['Total Profit']}")
+                        else:
+                            st.text(f"Points Needed: {row['Points Needed']:.2f}")
+                        st.markdown("---")
 
 # Footer
 st.markdown("---")
