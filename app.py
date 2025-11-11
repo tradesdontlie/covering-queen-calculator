@@ -411,14 +411,20 @@ else:  # Dollar Risk mode
                     if view_mode == "Table View":
                         st.dataframe(df_queen, width='stretch')
                     else:
-                        # Card view
-                        for _, row in df_queen.iterrows():
-                            st.markdown(f"**Close {int(row['Contracts to Close'])}** → Remaining: {int(row['Remaining Contracts'])}")
-                            if enable_cashflow:
-                                st.text(f"Base: {row['Points (No Cash Flow)']:.2f} pts | Cash Flow: {row['Points (With Cash Flow)']:.2f} pts")
-                            else:
-                                st.text(f"Points: {row['Points Needed']:.2f}")
-                            st.markdown("---")
+                        # Compact card view with columns
+                        num_cols = 3
+                        rows_data = [df_queen.iloc[i:i+num_cols] for i in range(0, len(df_queen), num_cols)]
+                        for row_data in rows_data:
+                            cols = st.columns(num_cols)
+                            for idx, (_, row) in enumerate(row_data.iterrows()):
+                                with cols[idx]:
+                                    if enable_cashflow:
+                                        st.caption(f"Close {int(row['Contracts to Close'])} → Rem: {int(row['Remaining Contracts'])}")
+                                        st.write(f"**{row['Points (With Cash Flow)']:.2f} pts**")
+                                        st.caption(f"Base: {row['Points (No Cash Flow)']:.2f}")
+                                    else:
+                                        st.caption(f"Close {int(row['Contracts to Close'])} → Rem: {int(row['Remaining Contracts'])}")
+                                        st.write(f"**{row['Points Needed']:.2f} pts**")
 
                 with col_right:
                     st.markdown("**💰 Initial Balance Coverage**")
@@ -429,14 +435,20 @@ else:  # Dollar Risk mode
                     if view_mode == "Table View":
                         st.dataframe(df_balance, width='stretch')
                     else:
-                        # Card view
-                        for _, row in df_balance.iterrows():
-                            st.markdown(f"**Close {int(row['Contracts to Close'])}** → Remaining: {int(row['Remaining Contracts'])}")
-                            if enable_cashflow:
-                                st.text(f"Base: {row['Points (No Cash Flow)']:.2f} pts | Cash Flow: {row['Points (With Cash Flow)']:.2f} pts")
-                            else:
-                                st.text(f"Points: {row['Points Needed']:.2f}")
-                            st.markdown("---")
+                        # Compact card view with columns
+                        num_cols = 3
+                        rows_data = [df_balance.iloc[i:i+num_cols] for i in range(0, len(df_balance), num_cols)]
+                        for row_data in rows_data:
+                            cols = st.columns(num_cols)
+                            for idx, (_, row) in enumerate(row_data.iterrows()):
+                                with cols[idx]:
+                                    if enable_cashflow:
+                                        st.caption(f"Close {int(row['Contracts to Close'])} → Rem: {int(row['Remaining Contracts'])}")
+                                        st.write(f"**{row['Points (With Cash Flow)']:.2f} pts**")
+                                        st.caption(f"Base: {row['Points (No Cash Flow)']:.2f}")
+                                    else:
+                                        st.caption(f"Close {int(row['Contracts to Close'])} → Rem: {int(row['Remaining Contracts'])}")
+                                        st.write(f"**{row['Points Needed']:.2f} pts**")
             else:
                 # Single method
                 df = calculate_all_scenarios(
@@ -446,14 +458,20 @@ else:  # Dollar Risk mode
                 if view_mode == "Table View":
                     st.dataframe(df, width='stretch')
                 else:
-                    # Card view
-                    for _, row in df.iterrows():
-                        st.markdown(f"**Close {int(row['Contracts to Close'])} Contracts** → Remaining: {int(row['Remaining Contracts'])}")
-                        if enable_cashflow:
-                            st.text(f"Base: {row['Points (No Cash Flow)']:.2f} pts | Cash Flow: {row['Points (With Cash Flow)']:.2f} pts | Profit: {row['Total Profit']}")
-                        else:
-                            st.text(f"Points Needed: {row['Points Needed']:.2f}")
-                        st.markdown("---")
+                    # Compact card view with columns
+                    num_cols = 3
+                    rows_data = [df.iloc[i:i+num_cols] for i in range(0, len(df), num_cols)]
+                    for row_data in rows_data:
+                        cols = st.columns(num_cols)
+                        for idx, (_, row) in enumerate(row_data.iterrows()):
+                            with cols[idx]:
+                                if enable_cashflow:
+                                    st.caption(f"Close {int(row['Contracts to Close'])} → Rem: {int(row['Remaining Contracts'])}")
+                                    st.write(f"**{row['Points (With Cash Flow)']:.2f} pts**")
+                                    st.caption(f"Base: {row['Points (No Cash Flow)']:.2f} | {row['Total Profit']}")
+                                else:
+                                    st.caption(f"Close {int(row['Contracts to Close'])} → Rem: {int(row['Remaining Contracts'])}")
+                                    st.write(f"**{row['Points Needed']:.2f} pts**")
 
 # Footer
 st.markdown("---")
