@@ -88,6 +88,13 @@ def calculate_initial_balance(
     }
 
 
+def calculate_contracts_from_risk(risk_dollars: float, stop_loss_points: float, value_per_point: float) -> int:
+    """Calculate how many contracts can be traded with given risk"""
+    # Contracts = Risk / (Stop_Loss × Value_Per_Point)
+    contracts = risk_dollars / (stop_loss_points * value_per_point)
+    return int(contracts)  # Round down to whole contracts
+
+
 def get_row_color(points_needed: float, stop_loss: float) -> str:
     """Determine row color based on difficulty"""
     ratio = points_needed / stop_loss
@@ -164,26 +171,72 @@ with st.sidebar:
 
     st.markdown("---")
 
-    # Position Details
-    st.subheader("Position Details")
-    total_contracts = st.number_input(
-        "Total Contracts",
-        min_value=2,
-        value=10,
-        step=1,
-        help="Minimum 2 contracts required"
+    # Input Mode Selection
+    st.subheader("Input Mode")
+    input_mode = st.radio(
+        "Choose how to configure position:",
+        options=["Contracts + Stop Loss", "Dollar Risk + Explore SL"],
+        help="Contracts + Stop Loss: Direct position entry\nDollar Risk + Explore SL: See scenarios for different stop loss sizes"
     )
 
-    stop_loss_points = st.number_input(
-        "Stop Loss (Points)",
-        min_value=0.01,
-        value=6.0,
-        step=0.25,
-        format="%.2f"
-    )
+    st.markdown("---")
 
-    total_risk = total_contracts * stop_loss_points * value_per_point
-    st.metric("Total Risk", f"${total_risk:.2f}")
+    # Position Details - Conditional based on input mode
+    if input_mode == "Contracts + Stop Loss":
+        st.subheader("Position Details")
+        total_contracts = st.number_input(
+            "Total Contracts",
+            min_value=2,
+            value=10,
+            step=1,
+            help="Minimum 2 contracts required"
+        )
+
+        stop_loss_points = st.number_input(
+            "Stop Loss (Points)",
+            min_value=0.01,
+            value=6.0,
+            step=0.25,
+            format="%.2f"
+        )
+
+        total_risk = total_contracts * stop_loss_points * value_per_point
+        st.metric("Total Risk", f"${total_risk:.2f}")
+
+    else:  # Dollar Risk mode
+        st.subheader("Risk Settings")
+        risk_amount = st.number_input(
+            "Dollar Risk Amount ($)",
+            min_value=10.0,
+            value=200.0,
+            step=10.0,
+            format="%.2f"
+        )
+
+        st.subheader("Stop Loss Range")
+        col1, col2 = st.columns(2)
+        with col1:
+            min_sl = st.number_input(
+                "Min SL (points)",
+                min_value=1.0,
+                value=5.0,
+                step=0.5,
+                format="%.1f"
+            )
+        with col2:
+            max_sl = st.number_input(
+                "Max SL (points)",
+                min_value=min_sl + 1,
+                value=20.0,
+                step=0.5,
+                format="%.1f"
+            )
+
+        sl_increment = st.selectbox(
+            "Increment",
+            options=[2.5, 5.0],
+            format_func=lambda x: f"{x:.1f} points"
+        )
 
     st.markdown("---")
 
@@ -218,111 +271,158 @@ with st.sidebar:
 # Main Area
 st.title("🎯 Covering the Queen Calculator")
 
-# Header with position summary
-col1, col2, col3, col4 = st.columns(4)
-with col1:
-    st.metric("Asset", selected_asset)
-with col2:
-    st.metric("Contracts", total_contracts)
-with col3:
-    st.metric("Stop Loss", f"{stop_loss_points:.2f} pts")
-with col4:
-    st.metric("Total Risk", f"${total_risk:.2f}")
+# Different display based on input mode
+if input_mode == "Contracts + Stop Loss":
+    # Header with position summary
+    col1, col2, col3, col4 = st.columns(4)
+    with col1:
+        st.metric("Asset", selected_asset)
+    with col2:
+        st.metric("Contracts", total_contracts)
+    with col3:
+        st.metric("Stop Loss", f"{stop_loss_points:.2f} pts")
+    with col4:
+        st.metric("Total Risk", f"${total_risk:.2f}")
 
-st.markdown("---")
+    st.markdown("---")
 
-# Calculate and display results
-if calculation_mode == "Both Methods":
-    col_left, col_right = st.columns(2)
+    # Calculate and display results
+    if calculation_mode == "Both Methods":
+        col_left, col_right = st.columns(2)
 
-    with col_left:
-        st.subheader("👑 Covering the Queen")
-        df_position = calculate_all_scenarios(
-            total_contracts, stop_loss_points, value_per_point,
-            "Covering the Queen", cash_flow_amount
-        )
+        with col_left:
+            st.subheader("👑 Covering the Queen")
+            df_position = calculate_all_scenarios(
+                total_contracts, stop_loss_points, value_per_point,
+                "Covering the Queen", cash_flow_amount
+            )
 
-        if view_mode == "Table View":
-            st.dataframe(df_position, width='stretch')
-        else:
-            for _, row in df_position.iterrows():
-                with st.container():
-                    st.markdown(f"**Close {int(row['Contracts to Close'])} Contracts** (Remaining: {int(row['Remaining Contracts'])})")
-                    if enable_cashflow:
-                        col1, col2, col3 = st.columns(3)
-                        col1.metric("Base Points", f"{row['Points (No Cash Flow)']:.2f}")
-                        col2.metric("With Cash Flow", f"{row['Points (With Cash Flow)']:.2f}")
-                        col3.metric("Total Profit", row['Total Profit'])
-                    else:
-                        st.metric("Points Needed", f"{row['Points Needed']:.2f}")
-                    st.markdown("---")
-
-    with col_right:
-        st.subheader("💰 Initial Balance Coverage")
-        df_dollar = calculate_all_scenarios(
-            total_contracts, stop_loss_points, value_per_point,
-            "Initial Balance Coverage", cash_flow_amount
-        )
-
-        if view_mode == "Table View":
-            st.dataframe(df_dollar, width='stretch')
-        else:
-            for _, row in df_dollar.iterrows():
-                with st.container():
-                    st.markdown(f"**Close {int(row['Contracts to Close'])} Contracts** (Remaining: {int(row['Remaining Contracts'])})")
-                    if enable_cashflow:
-                        col1, col2, col3 = st.columns(3)
-                        col1.metric("Base Points", f"{row['Points (No Cash Flow)']:.2f}")
-                        col2.metric("With Cash Flow", f"{row['Points (With Cash Flow)']:.2f}")
-                        col3.metric("Total Profit", row['Total Profit'])
-                    else:
-                        st.metric("Points Needed", f"{row['Points Needed']:.2f}")
-                    st.markdown("---")
-
-else:
-    # Single method display
-    method = calculation_mode
-    st.subheader(f"{'👑 Covering the Queen' if method == 'Covering the Queen' else '💰 Initial Balance Coverage'}")
-
-    df = calculate_all_scenarios(
-        total_contracts, stop_loss_points, value_per_point,
-        method, cash_flow_amount
-    )
-
-    if view_mode == "Table View":
-        st.dataframe(df, width='stretch', height=600)
-
-        # Export button
-        csv = df.to_csv(index=False)
-        st.download_button(
-            label="📥 Download Results as CSV",
-            data=csv,
-            file_name=f"covering_queen_{selected_asset}_{method.replace(' ', '_')}.csv",
-            mime="text/csv"
-        )
-    else:
-        # Card view
-        num_cols = 3
-        rows = [df.iloc[i:i+num_cols] for i in range(0, len(df), num_cols)]
-
-        for row_data in rows:
-            cols = st.columns(num_cols)
-            for idx, (_, row) in enumerate(row_data.iterrows()):
-                with cols[idx]:
+            if view_mode == "Table View":
+                st.dataframe(df_position, width='stretch')
+            else:
+                for _, row in df_position.iterrows():
                     with st.container():
-                        st.markdown(f"### Close {int(row['Contracts to Close'])} Contracts")
-                        st.markdown(f"*Remaining: {int(row['Remaining Contracts'])}*")
-
+                        st.markdown(f"**Close {int(row['Contracts to Close'])} Contracts** (Remaining: {int(row['Remaining Contracts'])})")
                         if enable_cashflow:
-                            st.metric("📍 Base Points", f"{row['Points (No Cash Flow)']:.2f}")
-                            st.metric("💵 With Cash Flow", f"{row['Points (With Cash Flow)']:.2f}")
-                            st.metric("✨ Total Profit", row['Total Profit'])
+                            col1, col2, col3 = st.columns(3)
+                            col1.metric("Base Points", f"{row['Points (No Cash Flow)']:.2f}")
+                            col2.metric("With Cash Flow", f"{row['Points (With Cash Flow)']:.2f}")
+                            col3.metric("Total Profit", row['Total Profit'])
                         else:
-                            st.metric("📍 Points Needed", f"{row['Points Needed']:.2f}")
-                            dollar_value = row['Points Needed'] * value_per_point * int(row['Contracts to Close'])
-                            st.metric("💰 Dollar Value", f"${dollar_value:.2f}")
-
+                            st.metric("Points Needed", f"{row['Points Needed']:.2f}")
                         st.markdown("---")
+
+        with col_right:
+            st.subheader("💰 Initial Balance Coverage")
+            df_dollar = calculate_all_scenarios(
+                total_contracts, stop_loss_points, value_per_point,
+                "Initial Balance Coverage", cash_flow_amount
+            )
+
+            if view_mode == "Table View":
+                st.dataframe(df_dollar, width='stretch')
+            else:
+                for _, row in df_dollar.iterrows():
+                    with st.container():
+                        st.markdown(f"**Close {int(row['Contracts to Close'])} Contracts** (Remaining: {int(row['Remaining Contracts'])})")
+                        if enable_cashflow:
+                            col1, col2, col3 = st.columns(3)
+                            col1.metric("Base Points", f"{row['Points (No Cash Flow)']:.2f}")
+                            col2.metric("With Cash Flow", f"{row['Points (With Cash Flow)']:.2f}")
+                            col3.metric("Total Profit", row['Total Profit'])
+                        else:
+                            st.metric("Points Needed", f"{row['Points Needed']:.2f}")
+                        st.markdown("---")
+
+    else:
+        # Single method display
+        method = calculation_mode
+        st.subheader(f"{'👑 Covering the Queen' if method == 'Covering the Queen' else '💰 Initial Balance Coverage'}")
+
+        df = calculate_all_scenarios(
+            total_contracts, stop_loss_points, value_per_point,
+            method, cash_flow_amount
+        )
+
+        if view_mode == "Table View":
+            st.dataframe(df, width='stretch', height=600)
+
+            # Export button
+            csv = df.to_csv(index=False)
+            st.download_button(
+                label="📥 Download Results as CSV",
+                data=csv,
+                file_name=f"covering_queen_{selected_asset}_{method.replace(' ', '_')}.csv",
+                mime="text/csv"
+            )
+        else:
+            # Card view
+            num_cols = 3
+            rows = [df.iloc[i:i+num_cols] for i in range(0, len(df), num_cols)]
+
+            for row_data in rows:
+                cols = st.columns(num_cols)
+                for idx, (_, row) in enumerate(row_data.iterrows()):
+                    with cols[idx]:
+                        with st.container():
+                            st.markdown(f"### Close {int(row['Contracts to Close'])} Contracts")
+                            st.markdown(f"*Remaining: {int(row['Remaining Contracts'])}*")
+
+                            if enable_cashflow:
+                                st.metric("📍 Base Points", f"{row['Points (No Cash Flow)']:.2f}")
+                                st.metric("💵 With Cash Flow", f"{row['Points (With Cash Flow)']:.2f}")
+                                st.metric("✨ Total Profit", row['Total Profit'])
+                            else:
+                                st.metric("📍 Points Needed", f"{row['Points Needed']:.2f}")
+                                dollar_value = row['Points Needed'] * value_per_point * int(row['Contracts to Close'])
+                                st.metric("💰 Dollar Value", f"${dollar_value:.2f}")
+
+                            st.markdown("---")
+
+else:  # Dollar Risk mode
+    # Header
+    st.subheader(f"💰 Risk: ${risk_amount:.2f} | {selected_asset} (${value_per_point:.2f}/point)")
+    st.markdown("---")
+
+    # Generate stop loss scenarios
+    import numpy as np
+    sl_values = np.arange(min_sl, max_sl + sl_increment, sl_increment)
+
+    for sl in sl_values:
+        # Calculate contracts for this SL
+        contracts = calculate_contracts_from_risk(risk_amount, sl, value_per_point)
+
+        if contracts < 2:
+            continue  # Skip if less than minimum contracts
+
+        # Create expander for this SL
+        with st.expander(f"**{sl:.1f} Point Stop Loss → {contracts} Contracts**"):
+            # Calculate scenarios for this configuration
+            if calculation_mode == "Both Methods":
+                col_left, col_right = st.columns(2)
+
+                with col_left:
+                    st.markdown("**👑 Covering the Queen**")
+                    df_queen = calculate_all_scenarios(
+                        contracts, sl, value_per_point,
+                        "Covering the Queen", cash_flow_amount
+                    )
+                    st.dataframe(df_queen, width='stretch')
+
+                with col_right:
+                    st.markdown("**💰 Initial Balance Coverage**")
+                    df_balance = calculate_all_scenarios(
+                        contracts, sl, value_per_point,
+                        "Initial Balance Coverage", cash_flow_amount
+                    )
+                    st.dataframe(df_balance, width='stretch')
+            else:
+                # Single method
+                df = calculate_all_scenarios(
+                    contracts, sl, value_per_point,
+                    calculation_mode, cash_flow_amount
+                )
+                st.dataframe(df, width='stretch')
 
 # Footer
 st.markdown("---")
